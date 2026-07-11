@@ -1,5 +1,6 @@
 import os
 import time
+from pathlib import Path
 import streamlit as st
 from src.config import Settings, load_settings
 from src.db import Database
@@ -15,6 +16,9 @@ from src.pages.registration import render_registration_page
 from src.pages.forgot_password import render_forgot_password_page
 
 st.set_page_config(page_title="NFSU Goa Training Portal", layout="wide")
+
+BASE_DIR = Path(__file__).resolve().parent
+LOGO_PATH = BASE_DIR / "nfsu logo.jpg"
 
 st.markdown(
     """
@@ -43,6 +47,14 @@ st.markdown(
         font-family: 'Helvetica Neue', Arial, sans-serif;
         margin-bottom: 24px;
     }
+    .portal-logo img {
+        width: 96px;
+        height: auto;
+        border-radius: 16px;
+        object-fit: contain;
+        background: rgba(255,255,255,0.08);
+        padding: 8px;
+    }
     .portal-logo .title {
         font-size: 32px;
         font-weight: 700;
@@ -54,26 +66,17 @@ st.markdown(
         font-size: 16px;
         margin: 0;
     }
-    .portal-badge {
-        width: 72px;
-        height: 72px;
-        border-radius: 18px;
-        background: linear-gradient(135deg, #1f77b4, #2ca02c);
-        display: grid;
-        place-items: center;
-        font-size: 28px;
-        font-weight: 800;
-        color: white;
-    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+if LOGO_PATH.exists():
+    st.image(str(LOGO_PATH), width=120)
+
 st.markdown(
     """
     <div class='portal-logo'>
-      <div class='portal-badge'>N</div>
       <div>
         <h1 class='title'>NFSU Goa Training Portal</h1>
         <p class='subtitle'>Secure learning management, attendance, materials and feedback in one place.</p>

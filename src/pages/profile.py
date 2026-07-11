@@ -41,11 +41,9 @@ def render_profile_page(st_module, db, auth, audit_logger, settings):
             st_module.error("Unable to update profile. The email may already be in use.")
             return
 
-        updated_user = db.fetch_one("SELECT * FROM users WHERE id = ?", (user["id"],))
-        st_module.session_state.user = {
-            k: v
-            for k, v in dict(updated_user).items()
-            if k != "password_hash"
-        }
         audit_logger.log(user_id=user["id"], role=user["role"], action="Update Profile", details="Updated profile details")
         st_module.success("Profile updated successfully.")
+        if hasattr(st_module, "experimental_rerun"):
+            st_module.experimental_rerun()
+        elif hasattr(st_module, "rerun"):
+            st_module.rerun()

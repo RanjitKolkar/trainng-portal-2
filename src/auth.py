@@ -89,7 +89,7 @@ class AuthManager:
             return None
         if self.verify_password(password, user["password_hash"]):
             self.db.execute_commit("UPDATE users SET last_login = ? WHERE id = ?", (datetime.utcnow().isoformat(), user["id"]))
-            return serialize_session(dict(user))
+            return dict(user)
         return None
 
     def update_profile(
@@ -114,16 +114,20 @@ class AuthManager:
         return True
 
     def get_current_user(self, session_state: dict) -> Optional[Dict]:
-        return session_state.get("user")
+        user_id = session_state.get("user_id")
+        if not user_id:
+            return None
+        row = self.db.fetch_one("SELECT * FROM users WHERE id = ? AND active = 1", (user_id,))
+        return serialize_session(row) if row else None
 
     def logout(self, session_state: dict) -> None:
-        session_state.pop("user", None)
+        session_state.pop("user_id", None)
         session_state.pop("csrf_token", None)
         session_state.pop("otp_code", None)
         session_state.pop("last_activity", None)
 
     def start_session(self, session_state: dict, user: Dict) -> None:
-        session_state["user"] = user
+        session_state["user_id"] = user["id"]
         session_state["csrf_token"] = self.generate_otp(16)
         session_state["last_activity"] = time.time()
 
