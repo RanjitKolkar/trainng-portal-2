@@ -92,13 +92,25 @@ auth = AuthManager(db, settings)
 auth.ensure_default_accounts()
 audit_logger = AuditLogger(db)
 
-def logout_user():
-    auth.logout(st.session_state)
-    st.session_state.page = "Login"
+
+def safe_rerun():
     if hasattr(st, "rerun"):
         st.rerun()
     elif hasattr(st, "experimental_rerun"):
         st.experimental_rerun()
+    else:
+        try:
+            from streamlit.runtime.scriptrunner import RerunException
+            raise RerunException()
+        except Exception:
+            pass
+
+
+def logout_user():
+    auth.logout(st.session_state)
+    st.session_state.page = "Login"
+    st.session_state.nav_page = "Login"
+    safe_rerun()
 
 if "initialized" not in st.session_state:
     st.session_state.initialized = True
@@ -133,38 +145,44 @@ def render_page_safe(renderer, *args, **kwargs):
     try:
         renderer(*args, **kwargs)
     except Exception as exc:
-        st.error("A page rendering error occurred. See details below.")
+        st.error("A page rendering error occurred. Please check the details below.")
         st.exception(exc)
-        st.text("""Traceback (most recent call last):""")
+        st.text("Traceback (most recent call last):")
         st.text(traceback.format_exc())
 
-if page == "Login":
-    render_page_safe(render_login_page, st, auth, audit_logger)
-elif page == "Register":
-    render_page_safe(render_registration_page, st, auth, audit_logger)
-elif page == "Forgot Password":
-    render_page_safe(render_forgot_password_page, st, auth, audit_logger)
-elif page == "Profile":
-    if not user:
-        st.warning("Please log in to view your profile.")
-        render_login_page(st, auth, audit_logger)
-    else:
-        st.sidebar.markdown(f"**Logged in as:** {user['email']}  \n**Role:** {user['role']}" )
-        st.sidebar.button("Logout", on_click=logout_user)
-        st.session_state.last_activity = time.time()
-        render_profile_page(st, db, auth, audit_logger, settings)
-else:
-    if not user:
-        st.warning("Please log in to continue.")
-        render_login_page(st, auth, audit_logger)
-    else:
-        st.sidebar.markdown(f"**Logged in as:** {user['email']}  \n**Role:** {user['role']}" )
-        st.sidebar.button("Logout", on_click=logout_user)
-        st.session_state.last_activity = time.time()
-
-        if user["role"] == "Administrator":
-            render_admin_portal(st, db, auth, audit_logger, settings)
-        elif user["role"] == "Trainer":
-            render_trainer_portal(st, db, auth, audit_logger, settings)
+try:
+    if page == "Login":
+        render_page_safe(render_login_page, st, auth, audit_logger)
+    elif page == "Register":
+        render_page_safe(render_registration_page, st, auth, audit_logger)
+    elif page == "Forgot Password":
+        render_page_safe(render_forgot_password_page, st, auth, audit_logger)
+    elif page == "Profile":
+        if not user:
+            st.warning("Please log in to view your profile.")
+            render_page_safe(render_login_page, st, auth, audit_logger)
         else:
-            render_trainee_portal(st, db, auth, audit_logger, settings)
+            st.sidebar.markdown(f"**Logged in as:** {user['email']}  \n**Role:** {user['role']}" )
+            st.sidebar.button("Logout", on_click=logout_user)
+            st.session_state.last_activity = time.time()
+            render_page_safe(render_profile_page, st, db, auth, audit_logger, settings)
+    else:
+        if not user:
+            st.warning("Please log in to continue.")
+            render_page_safe(render_login_page, st, auth, audit_logger)
+        else:
+            st.sidebar.markdown(f"**Logged in as:** {user['email']}  \n**Role:** {user['role']}" )
+            st.sidebar.button("Logout", on_click=logout_user)
+            st.session_state.last_activity = time.time()
+
+            if user["role"] == "Administrator":
+                render_page_safe(render_admin_portal, st, db, auth, audit_logger, settings)
+            elif user["role"] == "Trainer":
+                render_page_safe(render_trainer_portal, st, db, auth, audit_logger, settings)
+            else:
+                render_page_safe(render_trainee_portal, st, db, auth, audit_logger, settings)
+except Exception as exc:
+    st.error("A fatal application error occurred. Please reload the page.")
+    st.exception(exc)
+    st.text("Traceback (most recent call last):")
+    st.text(traceback.format_exc())
