@@ -1,8 +1,14 @@
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List
 from src.encryption import encrypt_text, decrypt_text
 from src.config import Settings
+
+
+def _table_has_column(cursor, table_name: str, column_name: str) -> bool:
+    cursor.execute(f"PRAGMA table_info({table_name})")
+    return any(row[1] == column_name for row in cursor.fetchall())
 
 
 class Database:
@@ -31,6 +37,9 @@ class Database:
                 role TEXT NOT NULL,
                 first_name TEXT,
                 last_name TEXT,
+                designation TEXT,
+                organization TEXT,
+                place TEXT,
                 active INTEGER NOT NULL DEFAULT 1,
                 email_verified INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -40,6 +49,13 @@ class Database:
             """,
             commit=True,
         )
+        cursor = self.connection.cursor()
+        if not _table_has_column(cursor, "users", "designation"):
+            self._execute("ALTER TABLE users ADD COLUMN designation TEXT", commit=True)
+        if not _table_has_column(cursor, "users", "organization"):
+            self._execute("ALTER TABLE users ADD COLUMN organization TEXT", commit=True)
+        if not _table_has_column(cursor, "users", "place"):
+            self._execute("ALTER TABLE users ADD COLUMN place TEXT", commit=True)
 
         self._execute(
             """
@@ -155,6 +171,7 @@ class Database:
                 training_id INTEGER NOT NULL,
                 batch_id INTEGER NOT NULL,
                 trainee_id INTEGER NOT NULL,
+                session_label TEXT,
                 content_quality INTEGER NOT NULL,
                 trainer_knowledge INTEGER NOT NULL,
                 practical_sessions INTEGER NOT NULL,
@@ -170,6 +187,9 @@ class Database:
             """,
             commit=True,
         )
+        cursor = self.connection.cursor()
+        if not _table_has_column(cursor, "feedback", "session_label"):
+            self._execute("ALTER TABLE feedback ADD COLUMN session_label TEXT", commit=True)
 
         self._execute(
             """
@@ -182,6 +202,24 @@ class Database:
                 ip_address TEXT,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+            """,
+            commit=True,
+        )
+
+        self._execute(
+            """
+            CREATE TABLE IF NOT EXISTS timetable_files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id INTEGER NOT NULL,
+                file_name TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                drive_file_id TEXT,
+                local_file_path TEXT,
+                uploaded_by INTEGER NOT NULL,
+                uploaded_at TEXT NOT NULL,
+                FOREIGN KEY(batch_id) REFERENCES batches(id),
+                FOREIGN KEY(uploaded_by) REFERENCES users(id)
             )
             """,
             commit=True,

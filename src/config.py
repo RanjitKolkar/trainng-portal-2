@@ -14,6 +14,9 @@ class Settings:
     db_path: str
     encryption_key: bytes
     drive_service_account_json: str
+    drive_shared_drive_id: str
+    drive_parent_folder_id: str
+    local_storage_path: str
     drive_root_folder: str
     session_timeout: int
     smtp_server: str
@@ -49,6 +52,9 @@ def load_settings() -> Settings:
         raise RuntimeError("Missing encryption key in environment variable ENCRYPTION_KEY or in Streamlit secrets.")
 
     drive_service_account_json = _get_secret("drive_service_account_json", "./service_account.json")
+    drive_shared_drive_id = _get_secret("drive_shared_drive_id", "")
+    drive_parent_folder_id = _get_secret("drive_parent_folder_id", "")
+    local_storage_path = _get_secret("local_storage_path", "")
     smtp_server = _get_secret("smtp_server", "")
     smtp_port = int(_get_secret("smtp_port", 587))
     smtp_user = _get_secret("smtp_user", "")
@@ -58,6 +64,9 @@ def load_settings() -> Settings:
         db_path=str(DB_PATH),
         encryption_key=encryption_key.encode("utf-8") if isinstance(encryption_key, str) else encryption_key,
         drive_service_account_json=str(drive_service_account_json),
+        drive_shared_drive_id=str(drive_shared_drive_id),
+        drive_parent_folder_id=str(drive_parent_folder_id),
+        local_storage_path=str(local_storage_path),
         drive_root_folder=_get_secret("drive_root_folder", "Training Portal"),
         session_timeout=int(_get_secret("session_timeout", 1800)),
         smtp_server=smtp_server,

@@ -1,6 +1,6 @@
 import streamlit as st
 from datetime import datetime
-from src.storage import DriveStorage
+from src.storage import create_storage
 from src.encryption import generate_batch_key
 from src.utils import export_dataframe_to_excel
 import pandas as pd
@@ -10,6 +10,18 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
     user = auth.get_current_user(st_module.session_state)
     st_module.title("Trainee Dashboard")
     st_module.markdown("Access your batch materials, timetable, attendance, and feedback.")
+
+    profile_info = {
+        "Name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+        "Designation": user.get("designation", "Trainee"),
+        "Organization": user.get("organization", "N/A"),
+        "Place": user.get("place", "N/A"),
+        "Email": user.get("email", "")
+    }
+    with st_module.expander("Profile Summary", expanded=True):
+        cols = st_module.columns([2, 3])
+        for idx, (label, value) in enumerate(profile_info.items()):
+            cols[idx % 2].markdown(f"**{label}:** {value}")
 
     enrollment = db.fetch_all(
         "SELECT e.batch_id, b.batch_name, t.id AS training_id, t.name AS training_name, b.start_date, b.end_date FROM enrollment e JOIN batches b ON e.batch_id = b.id JOIN trainings t ON b.training_id = t.id WHERE e.trainee_id = ? AND e.status = 'Active'",
@@ -38,9 +50,9 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
                 row[3].write(material["uploaded_at"])
                 if row[4].button("Download", key=f"download_{material['id']}"):
                     try:
-                        drive = DriveStorage(settings)
+                        storage = create_storage(settings)
                         batch_key = generate_batch_key(batch["training_name"], batch["batch_name"], settings.encryption_key)
-                        file_bytes = drive.download_encrypted_file(material["drive_file_id"], batch_key)
+                        file_bytes = storage.download_encrypted_file(material["drive_file_id"], batch_key)
                         st_module.download_button(
                             label="Download Decrypted",
                             data=file_bytes,

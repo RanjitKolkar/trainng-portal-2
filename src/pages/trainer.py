@@ -1,7 +1,7 @@
 import os
 import streamlit as st
 from datetime import datetime
-from src.storage import DriveStorage
+from src.storage import create_storage
 from src.encryption import compute_sha256, generate_batch_key
 from src.utils import safe_filename
 
@@ -10,6 +10,18 @@ def render_trainer_portal(st_module, db, auth, audit_logger, settings):
     user = auth.get_current_user(st_module.session_state)
     st_module.title("Trainer Dashboard")
     st_module.markdown("Upload training materials and review assigned batch performance.")
+
+    profile_info = {
+        "Name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+        "Designation": user.get("designation", "Trainer"),
+        "Organization": user.get("organization", "N/A"),
+        "Place": user.get("place", "N/A"),
+        "Email": user.get("email", "")
+    }
+    with st_module.expander("Profile Summary", expanded=True):
+        cols = st_module.columns([2, 3])
+        for idx, (label, value) in enumerate(profile_info.items()):
+            cols[idx % 2].markdown(f"**{label}:** {value}")
 
     assignments = db.fetch_all(
         "SELECT b.id AS batch_id, b.batch_name, t.id AS training_id, t.name AS training_name, b.start_date, b.end_date FROM batches b JOIN trainings t ON b.training_id = t.id WHERE b.trainer_id = ? AND b.active = 1",
@@ -37,44 +49,57 @@ def render_trainer_portal(st_module, db, auth, audit_logger, settings):
             if not batch_info:
                 st_module.error("Invalid batch selection.")
             else:
-                drive = None
                 try:
-                    drive = DriveStorage(settings)
+                    drive = create_storage(settings)
                 except Exception as exc:
-                    st_module.error("Google Drive configuration is missing or invalid. File upload is unavailable.")
+                    st_module.error("File storage is unavailable. Please check your configuration.")
                     return
                 batch_key = generate_batch_key(batch_info["training_name"], batch_info["batch_name"], settings.encryption_key)
+                upload_errors = []
                 for uploaded_file in files:
                     filename = safe_filename(uploaded_file.name)
                     content = uploaded_file.read()
                     file_hash = compute_sha256(content)
-                    result = drive.upload_encrypted_file(
-                        data_bytes=content,
-                        file_name=filename,
-                        training_name=batch_info["training_name"],
-                        batch_name=batch_info["batch_name"],
-                        module_name=module_name,
-                        topic=topic,
-                        batch_key=batch_key,
+                    try:
+                        result = drive.upload_encrypted_file(
+                            data_bytes=content,
+                            file_name=filename,
+                            training_name=batch_info["training_name"],
+                            batch_name=batch_info["batch_name"],
+                            module_name=module_name,
+                            topic=topic,
+                            batch_key=batch_key,
+                        )
+                        now = datetime.utcnow().isoformat()
+                        db.execute_commit(
+                            "INSERT INTO materials (file_name, file_type, training_id, batch_id, module_name, topic, drive_file_id, file_hash, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (
+                                filename,
+                                uploaded_file.type or "application/octet-stream",
+                                training_id,
+                                batch_id,
+                                module_name.strip(),
+                                topic.strip(),
+                                result["drive_file_id"],
+                                file_hash,
+                                user["id"],
+                                now,
+                            ),
+                        )
+                        audit_logger.log(user_id=user["id"], role="Trainer", action="Upload Material", details=f"Uploaded {filename} to batch {batch_info['batch_name']}")
+                    except Exception as exc:
+                        upload_errors.append(f"{filename}: {exc}")
+
+                if upload_errors:
+                    st_module.error("Some files failed to upload:")
+                    for message in upload_errors:
+                        st_module.write(f"- {message}")
+                    st_module.info(
+                        "If you are using a service account, it must upload into a Shared Drive. "
+                        "Provide a Shared Drive ID in .streamlit/secrets.toml under drive_shared_drive_id."
                     )
-                    now = datetime.utcnow().isoformat()
-                    db.execute_commit(
-                        "INSERT INTO materials (file_name, file_type, training_id, batch_id, module_name, topic, drive_file_id, file_hash, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            filename,
-                            uploaded_file.type or "application/octet-stream",
-                            training_id,
-                            batch_id,
-                            module_name.strip(),
-                            topic.strip(),
-                            result["drive_file_id"],
-                            file_hash,
-                            user["id"],
-                            now,
-                        ),
-                    )
-                    audit_logger.log(user_id=user["id"], role="Trainer", action="Upload Material", details=f"Uploaded {filename} to batch {batch_info['batch_name']}")
-                st_module.success("Files uploaded and encrypted successfully.")
+                else:
+                    st_module.success("Files uploaded and encrypted successfully.")
 
     with st_module.expander("Batch Summary"):
         materials = db.fetch_all(

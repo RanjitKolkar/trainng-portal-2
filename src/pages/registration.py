@@ -13,6 +13,10 @@ def render_registration_page(st_module, auth, audit_logger):
         with st_module.form(key="register_form"):
             first_name = st_module.text_input("First Name")
             last_name = st_module.text_input("Last Name")
+            username = st_module.text_input("Username")
+            designation = st_module.text_input("Designation")
+            organization = st_module.text_input("Organization")
+            place = st_module.text_input("Place")
             email = st_module.text_input("Email")
             password = st_module.text_input("Password", type="password")
             confirm_password = st_module.text_input("Confirm Password", type="password")
@@ -29,6 +33,9 @@ def render_registration_page(st_module, auth, audit_logger):
                     "password": password,
                     "first_name": first_name.strip(),
                     "last_name": last_name.strip(),
+                    "designation": designation.strip(),
+                    "organization": organization.strip(),
+                    "place": place.strip(),
                     "role": "Trainee",
                     "otp": otp,
                     "otp_expires": datetime.utcnow().timestamp() + 600,
@@ -56,7 +63,15 @@ def render_registration_page(st_module, auth, audit_logger):
                 st_module.error("Invalid OTP code.")
                 return
             auth.register_user(
-                pending["email"], pending["password"], pending["first_name"], pending["last_name"], pending["role"]
+                pending["email"],
+                pending["password"],
+                pending["first_name"],
+                pending["last_name"],
+                pending["role"],
+                pending.get("designation", ""),
+                pending.get("organization", ""),
+                pending.get("place", ""),
+                pending.get("username", ""),
             )
             audit_logger.log(user_id=None, role="Guest", action="Register", details=f"Created account {pending['email']}")
             st_module.success("Registration complete. Please log in.")

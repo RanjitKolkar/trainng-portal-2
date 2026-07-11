@@ -14,6 +14,25 @@ from src.pages.forgot_password import render_forgot_password_page
 
 st.set_page_config(page_title="Secure Training Management Portal", layout="wide")
 
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background: linear-gradient(135deg, #0b2027, #2c5364);
+        color: #f0f4f8;
+    }
+    .stButton>button {
+        background: linear-gradient(90deg, #1f77b4, #2ca02c);
+        color: white;
+        border: none;
+    }
+    .css-1d391kg { background: rgba(255,255,255,0.04); }
+    .css-1lp7jge { background-color: rgba(255,255,255,0.04); }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 settings = load_settings()
 db = Database(settings)
 auth = AuthManager(db, settings)
@@ -35,7 +54,19 @@ if auth.is_session_expired(st.session_state):
     st.warning("Your session has been logged out due to inactivity.")
 
 st.sidebar.title("Training Portal")
-page = st.sidebar.selectbox("Navigation", ["Login", "Register", "Forgot Password", "Dashboard"])
+if "page" not in st.session_state:
+    st.session_state.page = "Dashboard" if auth.get_current_user(st.session_state) else "Login"
+if "next_page" in st.session_state:
+    st.session_state.page = st.session_state.next_page
+    st.session_state.nav_page = st.session_state.next_page
+    del st.session_state.next_page
+page = st.sidebar.selectbox(
+    "Navigation",
+    ["Login", "Register", "Forgot Password", "Dashboard"],
+    index=["Login", "Register", "Forgot Password", "Dashboard"].index(st.session_state.page),
+    key="nav_page",
+)
+st.session_state.page = page
 
 if page == "Login":
     render_login_page(st, auth, audit_logger)

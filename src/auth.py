@@ -1,4 +1,5 @@
 import bcrypt
+import json
 import random
 import re
 import smtplib
@@ -26,19 +27,25 @@ class AuthManager:
         return "".join(str(random.randint(0, 9)) for _ in range(length))
 
     def send_email_otp(self, to_email: str, otp: str) -> None:
-        if not self.settings.smtp_server or not self.settings.smtp_user:
+        if not self.settings.smtp_server or not self.settings.smtp_user or not self.settings.smtp_password:
+            print(f"SMTP not configured; OTP for {to_email} is {otp}")
             return
-        message = EmailMessage()
-        message["Subject"] = "Training Portal OTP"
-        message["From"] = self.settings.smtp_user
-        message["To"] = to_email
-        message.set_content(
-            f"Your one-time code for the Training Portal is: {otp}\n\nThis code expires in 10 minutes."
-        )
-        with smtplib.SMTP(self.settings.smtp_server, self.settings.smtp_port) as smtp:
-            smtp.starttls()
-            smtp.login(self.settings.smtp_user, self.settings.smtp_password)
-            smtp.send_message(message)
+        try:
+            message = EmailMessage()
+            message["Subject"] = "Training Portal OTP"
+            message["From"] = self.settings.smtp_user
+            message["To"] = to_email
+            message.set_content(
+                f"Your one-time code for the Training Portal is: {otp}\n\nThis code expires in 10 minutes."
+            )
+            with smtplib.SMTP(self.settings.smtp_server, self.settings.smtp_port) as smtp:
+                smtp.starttls()
+                smtp.login(self.settings.smtp_user, self.settings.smtp_password)
+                smtp.send_message(message)
+        except Exception as exc:
+            print(f"Failed to send OTP email: {exc}")
+            print(f"Fallback OTP for {to_email}: {otp}")
+            return
 
     def validate_registration(self, email: str, password: str, confirm_password: str) -> Optional[str]:
         if not is_valid_email(email):
@@ -51,12 +58,29 @@ class AuthManager:
             return "Email is already registered."
         return None
 
-    def register_user(self, email: str, password: str, first_name: str, last_name: str, role: str = "Trainee") -> int:
+    def register_user(
+        self,
+        email: str,
+        password: str,
+        first_name: str,
+        last_name: str,
+        role: str = "Trainee",
+        designation: str = "",
+        organization: str = "",
+        place: str = "",
+        username: str = "",
+    ) -> int:
         now = datetime.utcnow().isoformat()
         password_hash = self.hash_password(password)
+        profile_data = {
+            "username": username,
+            "designation": designation,
+            "organization": organization,
+            "place": place,
+        }
         return self.db.execute_commit(
-            "INSERT INTO users (email, password_hash, role, first_name, last_name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (email.lower(), password_hash, role, first_name, last_name, now),
+            "INSERT INTO users (email, password_hash, role, first_name, last_name, designation, organization, place, profile_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (email.lower(), password_hash, role, first_name, last_name, designation, organization, place, json.dumps(profile_data), now),
         )
 
     def login_user(self, email: str, password: str) -> Optional[Dict]:
