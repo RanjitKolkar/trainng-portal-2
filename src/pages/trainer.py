@@ -32,11 +32,30 @@ def render_trainer_portal(st_module, db, auth, audit_logger, settings):
         st_module.info("You have no active batch assignments.")
         return
 
-    for assignment in assignments:
-        st_module.subheader(f"{assignment['training_name']} - {assignment['batch_name']}")
-        st_module.write(f"Batch start: {assignment['start_date']} | end: {assignment['end_date']}")
+    tabs = st_module.tabs(["Profile", "Assignments", "Upload Materials", "Summary"])
 
-    with st_module.expander("Upload Study Materials"):
+    with tabs[0]:
+        st_module.subheader("Trainer Profile")
+        profile_info = {
+            "Name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+            "Designation": user.get("designation", "Trainer"),
+            "Organization": user.get("organization", "N/A"),
+            "Place": user.get("place", "N/A"),
+            "Email": user.get("email", ""),
+        }
+        cols = st_module.columns(2)
+        for idx, (label, value) in enumerate(profile_info.items()):
+            cols[idx % 2].markdown(f"**{label}:** {value}")
+
+    with tabs[1]:
+        st_module.subheader("Batch Assignments")
+        for assignment in assignments:
+            st_module.markdown(f"**{assignment['training_name']}** — {assignment['batch_name']}")
+            st_module.write(f"Batch start: {assignment['start_date']} | end: {assignment['end_date']}")
+            st_module.markdown("---")
+
+    with tabs[2]:
+        st_module.subheader("Upload Study Materials")
         training_id = st_module.selectbox("Training", [a["training_id"] for a in assignments], format_func=lambda x: next((a["training_name"] for a in assignments if a["training_id"] == x), ""))
         batch_id = st_module.selectbox("Batch", [a["batch_id"] for a in assignments], format_func=lambda x: next((a["batch_name"] for a in assignments if a["batch_id"] == x), ""))
         module_name = st_module.text_input("Module Name")
@@ -51,7 +70,7 @@ def render_trainer_portal(st_module, db, auth, audit_logger, settings):
             else:
                 try:
                     drive = create_storage(settings)
-                except Exception as exc:
+                except Exception:
                     st_module.error("File storage is unavailable. Please check your configuration.")
                     return
                 batch_key = generate_batch_key(batch_info["training_name"], batch_info["batch_name"], settings.encryption_key)
@@ -101,7 +120,8 @@ def render_trainer_portal(st_module, db, auth, audit_logger, settings):
                 else:
                     st_module.success("Files uploaded and encrypted successfully.")
 
-    with st_module.expander("Batch Summary"):
+    with tabs[3]:
+        st_module.subheader("Batch Upload Summary")
         materials = db.fetch_all(
             "SELECT m.file_name, m.topic, m.module_name, m.uploaded_at FROM materials m WHERE m.uploaded_by = ? ORDER BY m.uploaded_at DESC LIMIT 50",
             (user["id"],),

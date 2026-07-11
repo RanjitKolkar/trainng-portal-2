@@ -18,11 +18,25 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
         "Materials Uploaded": db.fetch_one("SELECT COUNT(1) AS count FROM materials")["count"],
     }
 
-    cols = st_module.columns(5)
-    for index, (label, value) in enumerate(counts.items()):
-        cols[index].metric(label, value)
+    tabs = st_module.tabs([
+        "Overview",
+        "Training & Batch",
+        "Enrollment",
+        "Schedule",
+        "Attendance",
+        "Feedback",
+        "Users",
+        "Audit",
+    ])
 
-    with st_module.expander("Create Training Program"):
+    with tabs[0]:
+        st_module.subheader("Overview")
+        cols = st_module.columns(5)
+        for index, (label, value) in enumerate(counts.items()):
+            cols[index].metric(label, value)
+
+    with tabs[1]:
+        st_module.subheader("Create Training Program")
         with st_module.form(key="create_training"):
             training_name = st_module.text_input("Training Name")
             description = st_module.text_area("Description")
@@ -40,7 +54,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
                 audit_logger.log(None, "Administrator", "Create Training", f"Training '{training_name}' created")
                 st_module.success("Training program created successfully.")
 
-    with st_module.expander("Create Batch"):
+        st_module.markdown("---")
+        st_module.subheader("Create Batch")
         trainings = db.fetch_all("SELECT id, name FROM trainings ORDER BY name")
         trainer_list = db.fetch_all("SELECT id, first_name, last_name, email FROM users WHERE role = 'Trainer' AND active = 1 ORDER BY email")
         with st_module.form(key="create_batch"):
@@ -61,7 +76,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
                 audit_logger.log(None, "Administrator", "Create Batch", f"Batch '{batch_name}' created")
                 st_module.success("Batch created successfully.")
 
-    with st_module.expander("Enroll Trainees"):
+    with tabs[2]:
+        st_module.subheader("Enroll Trainees")
         batches = db.fetch_all("SELECT b.id, b.batch_name, t.name AS training_name FROM batches b JOIN trainings t ON b.training_id = t.id WHERE b.active = 1 ORDER BY t.name, b.batch_name")
         trainees = db.fetch_all("SELECT id, first_name, last_name, email FROM users WHERE role = 'Trainee' AND active = 1 ORDER BY email")
         if not batches:
@@ -98,7 +114,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
                         enrolled_count += 1
                     st_module.success(f"{enrolled_count} trainee(s) enrolled successfully.")
 
-    with st_module.expander("Timetable & PDF Schedule"):
+    with tabs[3]:
+        st_module.subheader("Timetable & PDF Schedule")
         active_batches = db.fetch_all("SELECT b.id, b.batch_name, t.name AS training_name FROM batches b JOIN trainings t ON b.training_id = t.id WHERE b.active = 1 ORDER BY t.name, b.batch_name")
         if not active_batches:
             st_module.info("Create a batch first before uploading schedules.")
@@ -152,7 +169,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
             for schedule in schedules:
                 st_module.write(f"{schedule['training_name']} / {schedule['batch_name']} - {schedule['file_name']} ({schedule['uploaded_at']})")
 
-    with st_module.expander("Attendance Management"):
+    with tabs[4]:
+        st_module.subheader("Attendance Management")
         batch_options = db.fetch_all("SELECT b.id, b.batch_name, t.name AS training_name FROM batches b JOIN trainings t ON b.training_id = t.id WHERE b.active = 1 ORDER BY t.name, b.batch_name")
         if not batch_options:
             st_module.info("Create a batch first before managing attendance.")
@@ -182,7 +200,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
             else:
                 st_module.info("No trainees are enrolled in this batch yet.")
 
-    with st_module.expander("Session Feedback Reports"):
+    with tabs[5]:
+        st_module.subheader("Session Feedback Reports")
         feedback_rows = db.fetch_all("SELECT f.session_label, t.name AS training_name, b.batch_name, u.first_name || ' ' || u.last_name AS trainee, f.content_quality, f.trainer_knowledge, f.practical_sessions, f.infrastructure, f.learning_outcome, f.suggestions, f.anonymous, f.submitted_at FROM feedback f JOIN trainings t ON f.training_id = t.id JOIN batches b ON f.batch_id = b.id JOIN users u ON f.trainee_id = u.id ORDER BY f.submitted_at DESC LIMIT 200")
         if feedback_rows:
             df_feedback = pd.DataFrame(feedback_rows)
@@ -192,7 +211,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
         else:
             st_module.info("No feedback submitted yet.")
 
-    with st_module.expander("User Management"):
+    with tabs[6]:
+        st_module.subheader("User Management")
         users = db.fetch_all("SELECT id, email, role, active FROM users ORDER BY created_at DESC LIMIT 200")
         df = pd.DataFrame(users)
         if not df.empty:
@@ -210,7 +230,8 @@ def render_admin_portal(st_module, db, auth, audit_logger, settings):
         else:
             st_module.info("No users found yet.")
 
-    with st_module.expander("Audit Logs"):
+    with tabs[7]:
+        st_module.subheader("Audit Logs")
         logs = audit_logger.recent(100)
         if logs:
             st_module.table(logs)

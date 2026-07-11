@@ -36,7 +36,23 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
     st_module.subheader(f"Assigned Training: {batch['training_name']} | {batch['batch_name']}")
     st_module.write(f"Batch period: {batch['start_date']} to {batch['end_date']}")
 
-    with st_module.expander("Available Study Materials"):
+    tabs = st_module.tabs(["Profile", "Materials", "Timetable", "Attendance", "Feedback"])
+
+    with tabs[0]:
+        st_module.subheader("Trainee Profile")
+        profile_info = {
+            "Name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+            "Designation": user.get("designation", "Trainee"),
+            "Organization": user.get("organization", "N/A"),
+            "Place": user.get("place", "N/A"),
+            "Email": user.get("email", ""),
+        }
+        cols = st_module.columns(2)
+        for idx, (label, value) in enumerate(profile_info.items()):
+            cols[idx % 2].markdown(f"**{label}:** {value}")
+
+    with tabs[1]:
+        st_module.subheader("Available Study Materials")
         materials = db.fetch_all(
             "SELECT id, file_name, module_name, topic, uploaded_at, drive_file_id FROM materials WHERE training_id = ? AND batch_id = ? ORDER BY uploaded_at DESC",
             (batch["training_id"], batch["batch_id"]),
@@ -60,12 +76,13 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
                             mime_type="application/octet-stream",
                         )
                         audit_logger.log(user_id=user["id"], role="Trainee", action="Download Material", details=material["file_name"])
-                    except Exception as exc:
+                    except Exception:
                         st_module.error("Unable to download or decrypt the file. Contact your administrator.")
         else:
             st_module.info("No materials available for this batch.")
 
-    with st_module.expander("Timetable"):
+    with tabs[2]:
+        st_module.subheader("Timetable")
         timetable = db.fetch_all(
             "SELECT session_date, session_time, faculty_name, topic, venue, remarks FROM timetable WHERE batch_id = ? ORDER BY session_date ASC",
             (batch["batch_id"],),
@@ -75,7 +92,8 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
         else:
             st_module.info("No timetable entries scheduled yet.")
 
-    with st_module.expander("Attendance Summary"):
+    with tabs[3]:
+        st_module.subheader("Attendance Summary")
         attendance_records = db.fetch_all(
             "SELECT session_date, session_label, status FROM attendance WHERE batch_id = ? AND trainee_id = ? ORDER BY session_date DESC",
             (batch["batch_id"], user["id"]),
@@ -91,7 +109,8 @@ def render_trainee_portal(st_module, db, auth, audit_logger, settings):
         else:
             st_module.info("Attendance records are not available yet.")
 
-    with st_module.expander("Submit Feedback"):
+    with tabs[4]:
+        st_module.subheader("Submit Feedback")
         with st_module.form(key="feedback_form"):
             content_quality = st_module.slider("Content Quality", 1, 5, 4)
             trainer_knowledge = st_module.slider("Trainer Knowledge", 1, 5, 4)

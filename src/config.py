@@ -8,6 +8,7 @@ from streamlit.errors import StreamlitSecretNotFoundError
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "portal.db"
 SECRETS_PATH = BASE_DIR / ".streamlit" / "secrets.toml"
+DEFAULT_ENCRYPTION_KEY = b"training-portal-default-key-2026-32b!"
 
 @dataclass
 class Settings:
@@ -49,7 +50,8 @@ def _get_secret(name: str, default=None):
 def load_settings() -> Settings:
     encryption_key = _get_secret("encryption_key", None)
     if not encryption_key:
-        raise RuntimeError("Missing encryption key in environment variable ENCRYPTION_KEY or in Streamlit secrets.")
+        print("WARNING: ENCRYPTION_KEY not found. Using fallback default key for local development.")
+        encryption_key = DEFAULT_ENCRYPTION_KEY
 
     drive_service_account_json = _get_secret("drive_service_account_json", "./service_account.json")
     drive_shared_drive_id = _get_secret("drive_shared_drive_id", "")

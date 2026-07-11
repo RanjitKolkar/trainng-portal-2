@@ -9,7 +9,7 @@ from email.message import EmailMessage
 from typing import Optional, Dict
 from src.config import Settings
 from src.db import Database
-from src.utils import is_valid_email, is_strong_password
+from src.utils import is_valid_email, is_strong_password, serialize_session
 
 
 class AuthManager:
@@ -89,8 +89,29 @@ class AuthManager:
             return None
         if self.verify_password(password, user["password_hash"]):
             self.db.execute_commit("UPDATE users SET last_login = ? WHERE id = ?", (datetime.utcnow().isoformat(), user["id"]))
-            return dict(user)
+            return serialize_session(dict(user))
         return None
+
+    def update_profile(
+        self,
+        user_id: int,
+        first_name: str,
+        last_name: str,
+        designation: str,
+        organization: str,
+        place: str,
+        email: str,
+    ) -> bool:
+        if not is_valid_email(email):
+            return False
+        existing_user = self.db.fetch_one("SELECT id FROM users WHERE email = ? AND id != ?", (email.lower(), user_id))
+        if existing_user:
+            return False
+        self.db.execute_commit(
+            "UPDATE users SET first_name = ?, last_name = ?, designation = ?, organization = ?, place = ?, email = ? WHERE id = ?",
+            (first_name.strip(), last_name.strip(), designation.strip(), organization.strip(), place.strip(), email.lower(), user_id),
+        )
+        return True
 
     def get_current_user(self, session_state: dict) -> Optional[Dict]:
         return session_state.get("user")
