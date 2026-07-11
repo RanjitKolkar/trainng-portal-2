@@ -118,9 +118,9 @@ page = st.sidebar.selectbox(
     "Navigation",
     nav_options,
     index=nav_options.index(st.session_state.page),
-    key="page",
+    key="nav_page",
 )
-st.session_state.page = page
+st.session_state.page = st.session_state.nav_page
 
 if page == "Login":
     render_login_page(st, auth, audit_logger)
