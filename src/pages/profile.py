@@ -43,7 +43,7 @@ def render_profile_page(st_module, db, auth, audit_logger, settings):
 
         audit_logger.log(user_id=user["id"], role=user["role"], action="Update Profile", details="Updated profile details")
         st_module.success("Profile updated successfully.")
-        if hasattr(st_module, "experimental_rerun"):
-            st_module.experimental_rerun()
-        elif hasattr(st_module, "rerun"):
+        if hasattr(st_module, "rerun"):
             st_module.rerun()
+        elif hasattr(st_module, "experimental_rerun"):
+            st_module.experimental_rerun()

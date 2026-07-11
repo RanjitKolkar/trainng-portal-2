@@ -95,7 +95,10 @@ audit_logger = AuditLogger(db)
 def logout_user():
     auth.logout(st.session_state)
     st.session_state.page = "Login"
-    st.experimental_rerun()
+    if hasattr(st, "rerun"):
+        st.rerun()
+    elif hasattr(st, "experimental_rerun"):
+        st.experimental_rerun()
 
 if "initialized" not in st.session_state:
     st.session_state.initialized = True
