@@ -5,6 +5,7 @@ from src.config import Settings, load_settings
 from src.db import Database
 from src.auth import AuthManager
 from src.audit import AuditLogger
+import traceback
 from src.pages.admin import render_admin_portal
 from src.pages.trainer import render_trainer_portal
 from src.pages.trainee import render_trainee_portal
@@ -122,12 +123,21 @@ page = st.sidebar.selectbox(
 )
 st.session_state.page = st.session_state.nav_page
 
+def render_page_safe(renderer, *args, **kwargs):
+    try:
+        renderer(*args, **kwargs)
+    except Exception as exc:
+        st.error("A page rendering error occurred. See details below.")
+        st.exception(exc)
+        st.text("""Traceback (most recent call last):""")
+        st.text(traceback.format_exc())
+
 if page == "Login":
-    render_login_page(st, auth, audit_logger)
+    render_page_safe(render_login_page, st, auth, audit_logger)
 elif page == "Register":
-    render_registration_page(st, auth, audit_logger)
+    render_page_safe(render_registration_page, st, auth, audit_logger)
 elif page == "Forgot Password":
-    render_forgot_password_page(st, auth, audit_logger)
+    render_page_safe(render_forgot_password_page, st, auth, audit_logger)
 elif page == "Profile":
     if not user:
         st.warning("Please log in to view your profile.")

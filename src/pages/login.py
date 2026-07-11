@@ -24,4 +24,13 @@ def render_login_page(st_module, auth, audit_logger):
         st_module.session_state.page = "Dashboard"
         audit_logger.log(user_id=user["id"], role=user["role"], action="Login", details="Successful login")
         st_module.success("Login successful. Redirecting to dashboard...")
-        st_module.experimental_rerun()
+        if hasattr(st_module, "experimental_rerun"):
+            st_module.experimental_rerun()
+        elif hasattr(st_module, "rerun"):
+            st_module.rerun()
+        else:
+            try:
+                from streamlit.runtime.scriptrunner import RerunException
+                raise RerunException()
+            except Exception:
+                pass
